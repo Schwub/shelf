@@ -1,0 +1,161 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>shelf mockup: Import a friend's tags</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Sans:wght@400;600&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#231812;--surface:#2E2019;--text:#F0E2D2;--muted:#B79E8A;--signal:#C88A63;--line:rgba(240,226,210,.11);--off:#806B5C;--face1:#3B2A21;--face2:#2E2019;--p:#B4764F;--pside:#7A4A2E;--onp:#1F140E}
+body{margin:0;padding:24px 16px;background:#cfc9c0;font-family:"IBM Plex Sans",system-ui,sans-serif;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:14px}
+.note{color:#3a332d;font-size:13px;max-width:412px;text-align:center}
+.note a{color:#3a332d}
+.phone{width:412px;max-width:100%;height:860px;background:var(--bg);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.top{display:flex;align-items:center;gap:12px;padding:16px 20px 4px}
+.top h1{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:25px;margin:0;flex:1}
+.key{border:0;font:600 14px "IBM Plex Sans",sans-serif;color:var(--text);background:linear-gradient(var(--face1),var(--face2));border-radius:3px;height:44px;padding:0 16px;box-shadow:3px 4px 0 rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);cursor:pointer}
+.key.sq{width:40px;padding:0;font-size:18px}
+.key.primary{background:var(--p);color:var(--onp);box-shadow:3px 4px 0 var(--pside)}
+.key[disabled]{opacity:.4;cursor:default}
+.key.block{width:100%}
+.body{flex:1;overflow:auto;padding:8px 20px 20px}
+.foot{border-top:1px solid var(--line);padding:12px 20px 18px;display:flex;gap:12px}
+.foot .key{flex:1}
+.cap{font:600 11px "IBM Plex Sans";letter-spacing:.09em;color:var(--muted);margin:14px 0 2px;text-transform:uppercase}
+.path{display:flex;gap:4px;align-items:center;overflow-x:auto;white-space:nowrap;padding:6px 20px 8px 0;margin-right:-20px;scrollbar-width:none}
+.path::-webkit-scrollbar{display:none}
+.chip{flex:none;height:34px;padding:0 11px;border:1px solid var(--line);border-radius:4px;background:#17100c;display:inline-flex;align-items:center;font-size:14px;cursor:default}
+.chip.root{background:transparent;border-color:var(--off);color:var(--muted);font-weight:600}
+.chip.leaf{font-weight:600}
+.chip.tap{cursor:pointer}
+.chip.sel{background:var(--signal);border-color:var(--signal);color:var(--onp);font-weight:600}
+.chip.dim{color:var(--off)}
+.chip.new{border-style:dashed;border-color:var(--muted)}
+.sep{color:var(--off);font-size:12px;flex:none}
+.item{border-bottom:1px solid var(--line);padding:10px 0 14px}
+.item .acts{display:flex;gap:10px;align-items:center;margin-top:2px}
+.ok{color:var(--muted);font-size:13px}
+.rowf{display:flex;align-items:center;min-height:50px;border-bottom:1px solid var(--line);cursor:pointer;font-weight:600}
+.rowf span:first-child{flex:1}.rowf .c{color:var(--muted);font-weight:400}
+.lv{display:flex;align-items:center;gap:12px;min-height:50px;border-bottom:1px solid var(--line);cursor:pointer}
+.lv .n{flex:1;font-weight:600}.lv .c{font-size:12px;color:var(--muted)}
+.box{width:22px;height:22px;border:2px solid var(--off);border-radius:3px;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--onp)}
+.box.on{background:var(--signal);border-color:var(--signal)}
+.box.lock{background:var(--off);border-color:var(--off)}
+.links{display:flex;gap:18px;margin-top:10px;font-size:13px;color:var(--muted)}.links u{cursor:pointer}
+.prog{display:flex;gap:6px;margin:6px 0 4px}.prog i{flex:1;height:3px;border-radius:2px;background:var(--line)}.prog i.on{background:var(--signal)}
+.sum h3{font:600 15px "IBM Plex Sans";margin:18px 0 6px}
+.sum .r{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.sum .k{width:104px;flex:none;color:var(--muted);font-size:13px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:28px}
+.dlg{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:22px;width:100%}
+.dlg h2{font-family:Archivo;font-stretch:112%;font-weight:800;font-size:20px;margin:0 0 8px}
+.dlg p{color:var(--muted);margin:0 0 18px;font-size:14px}
+.dlg .a{display:flex;gap:12px;justify-content:flex-end}
+.album{display:flex;gap:14px;padding:6px 0 14px}.cover{width:84px;height:84px;border-radius:3px;background:linear-gradient(#f0c838,#8a4a12);flex:none}
+.album b{font-family:Archivo;font-stretch:112%;font-weight:800;font-size:22px;display:block}.album span{color:var(--muted);font-size:14px;display:block}
+.hint{color:var(--muted);font-size:13px;margin:0 0 12px}
+</style></head><body>
+<div class="note">Click through it: this is the flow from wireframe v9 in the app's look. Nothing here is built yet.</div>
+<div class="phone" id="phone"></div>
+<div class="note"><a href="#" onclick="go('ask');return false">Start over</a></div>
+<script>
+// Testa's tags on the album, and which of them I have.
+const TAGS=[
+ {id:'own',path:['Collection','Own'],have:true},
+ {id:'vinyl',path:['Collection','Own','Format','Vinyl'],have:true},
+ {id:'black',path:['Genre','Metal','Subgenre','Black metal'],have:false},
+ {id:'friend',path:['Heard it on','A friend'],have:false},
+];
+const MINE={ 'My tags':['Collection','Listening','Genre','Mood'], 'Genre':['Ambient','Electronic','Jazz','Rock'], 'Mood':['Calm','Dark','Party'], 'Collection':['Want','Own'], 'Listening':['Want to listen','Listened'], 'Rock':[], 'Jazz':[],'Ambient':[],'Electronic':[],'Calm':[],'Dark':[],'Party':[],'Want':[],'Own':['Format'],'Format':['Vinyl','CD','Tape'],'Want to listen':[],'Listened':[],'Vinyl':[],'CD':[],'Tape':[]};
+const LEVELS={ // her tags per level, for the step-through
+ 'Genre':[['Metal','lock','on the way'],['Pop',''],['Funk',''],['Jazz','','have'],['Electronic','','have']],
+ 'Subgenre':[['Black metal','lock','on this album'],['Death metal',''],['Doom',''],['Thrash','']],
+ 'Heard it on':[['A friend','lock','on this album'],['Radio',''],['Record store','']],
+};
+let S={done:{},tag:null,start:0,into:['My tags'],ticks:{},step:0};
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function path(parts,opt={}){
+  const {sel=-1,tap=false,root="Testa's tags",news=[]}=opt;
+  let h=`<span class="chip root">${esc(root)}</span>`;
+  parts.forEach((p,i)=>{
+    const cls=['chip',i==parts.length-1?'leaf':'',tap?'tap':'',sel>=0&&i>=sel?'sel':'',sel>=0&&i<sel?'dim':'',news.includes(i)?'new':''].join(' ');
+    h+=`<span class="sep">›</span><span class="${cls}" ${tap?`onclick="pick(${i})"`:''}>${news.includes(i)?'+ ':''}${esc(p)}</span>`;
+  });
+  return `<div class="path">${h}</div>`;
+}
+function head(title,back){return `<div class="top">${back?`<button class="key sq" onclick="go('${back}')">‹</button>`:''}<h1>${esc(title)}</h1></div>`}
+function go(v){
+  if(v=='ask'){S={done:{},tag:null,start:0,into:['My tags'],ticks:{},step:0}}
+  render(v)
+}
+function pick(i){S.start=i;render('one')}
+function open1(id){S.tag=TAGS.find(t=>t.id==id);S.start=S.tag.path.length-1;S.into=['My tags'];S.ticks={};S.step=0;render('one')}
+function imp(id){S.done[id]='On the album';render('list')}
+function into(n){S.into.push(n);render('where')}
+function upTo(i){S.into=S.into.slice(0,i+1);render('where')}
+function levels(){ // her groups from the start down that have a list to tick
+  const p=S.tag.path.slice(Math.max(0,S.start-(S.start%2)));return p.filter(n=>LEVELS[n]);
+}
+function tick(g,n){const k=g+'/'+n;S.ticks[k]=!S.ticks[k];render('step')}
+function all(g,on){LEVELS[g].forEach(([n,st,c])=>{if(st!='lock'&&c!='have')S.ticks[g+'/'+n]=on});render('step')}
+function next(){const L=levels();if(S.step<L.length-1){S.step++;render('step')}else render('sum')}
+function accept(){S.done[S.tag.id]='On the album';render('list')}
+function render(v){
+  const el=$('phone');let h='';
+  if(v=='ask'){
+    h=head('Add album')+`<div class="body"><div class="album"><div class="cover"></div><div><b>In Rainbows</b><span>Radiohead, 2007</span><span>Added from Testa's shelf</span></div></div></div>
+    <div class="scrim"><div class="dlg"><h2>Import Testa's tags?</h2><p>She has ${TAGS.length} tags on this album.</p><div class="a"><button class="key" onclick="go('ask')">Not now</button><button class="key primary" onclick="go('list')">Choose tags</button></div></div></div>`;
+  }
+  if(v=='list'){
+    h=head("Testa's tags",'ask')+'<div class="body">'+TAGS.map(t=>`<div class="item">${path(t.path)}<div class="acts">${
+      S.done[t.id]?`<span class="ok">✓ ${S.done[t.id]}</span>`:
+      t.have?`<button class="key primary" onclick="imp('${t.id}')">Import</button>`:
+      `<button class="key primary" onclick="open1('${t.id}')">Create in my tags</button>`}</div></div>`).join('')
+      +`</div><div class="foot"><button class="key primary" onclick="go('ask')">Done</button></div>`;
+  }
+  if(v=='one'){
+    const t=S.tag;
+    h=head(t.path.at(-1),'list')+`<div class="body"><div class="cap">Copy from</div>${path(t.path,{sel:S.start,tap:true})}
+      <p class="hint">Tap a part to start there. From it down, everything comes.</p>
+      <button class="key block" disabled style="margin-bottom:12px">Import</button>
+      <button class="key primary block" onclick="go('where')">Create in my tags</button></div>`;
+  }
+  if(v=='where'){
+    const t=S.tag,here=S.into.at(-1),kids=MINE[here]||[],what=t.path[S.start];
+    const crumbs=S.into.map((n,i)=>(i?'<span class="sep">›</span>':'')+`<span class="chip ${i?'tap sel':'root tap'}" onclick="upTo(${i})">${esc(n)}</span>`).join('');
+    h=head(t.path.at(-1),'one')+`<div class="body"><div class="cap">Copy from</div>${path(t.path,{sel:S.start})}
+      <div class="cap">Into</div><div class="path">${crumbs}</div>`
+      +(kids.length?kids.map(k=>`<div class="rowf" onclick="into('${k}')"><span>${esc(k)}</span><span class="c">›</span></div>`).join(''):`<p class="hint">Nothing below ${esc(here)} yet.</p>`)
+      +`</div><div class="foot"><button class="key" onclick="go('one')">Back</button><button class="key primary" ${S.into.length<2?'disabled':''} onclick="S.step=0;render(levels().length?'step':'sum')">Put ${esc(what)} here</button></div>`;
+  }
+  if(v=='step'){
+    const t=S.tag,L=levels(),g=L[S.step];
+    h=head(t.path.at(-1),'where')+`<div class="body"><div class="prog">${L.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('')}</div>
+      <div class="cap">Her ${esc(g)} · which tags of this level?</div>`
+      +LEVELS[g].map(([n,st,c])=>{const on=st=='lock'||S.ticks[g+'/'+n];const have=c=='have';
+        return `<div class="lv" ${st=='lock'||have?'':`onclick="tick('${g}','${n}')"`}><span class="box ${st=='lock'?'lock':on?'on':''}">${on?'✓':''}</span><span class="n">${esc(n)}</span><span class="c">${have?'already mine':c||''}</span></div>`}).join('')
+      +`<div class="links"><u onclick="all('${g}',true)">Select all</u><u onclick="all('${g}',false)">None</u></div></div>
+      <div class="foot"><button class="key" onclick="${S.step?`S.step--;render('step')`:`go('where')`}">Back</button><button class="key primary" onclick="next()">${S.step<L.length-1?'Next':'Summary'}</button></div>`;
+  }
+  if(v=='sum'){
+    const t=S.tag,place=S.into.slice(1).join(' › '),from=t.path.slice(S.start);
+    const rows=[];let where=S.into.at(-1);
+    const withTicked=(g,n)=>[n,...(LEVELS[g]||[]).filter(([m,st])=>st!='lock'&&S.ticks[g+'/'+m]).map(x=>x[0])];
+    const tags=(g,n)=>withTicked(g,n).map(m=>`tag <b>${esc(m)}</b>`).join('<br>');
+    // Her path alternates group, tag, group, tag. A start on a tag puts it
+    // (and its ticked siblings) into the place; a start on a group makes
+    // that group there. Below that, each sub-group and its tags follow.
+    let k=S.start;
+    if(k%2==1){rows.push([`In ${esc(where)}`,tags(t.path[k-1],t.path[k])]);where=t.path[k];k++}
+    for(;k<t.path.length;k+=2){
+      rows.push([`Under ${esc(where)}`,`group <b>${esc(t.path[k])}</b>`]);
+      rows.push([`In ${esc(t.path[k])}`,tags(t.path[k],t.path[k+1])]);
+      where=t.path[k+1];
+    }
+    h=head(t.path.at(-1),'where')+`<div class="body sum"><h3>This will be created</h3>${rows.map(([k,v])=>`<div class="r"><span class="k">${k}</span><span>${v}</span></div>`).join('')}
+      <h3>Already mine, left as it is</h3><div class="r"><span class="k">${esc(place)}</span><span>nothing changes</span></div>
+      <h3>On this album</h3><div class="r"><span>${esc([...S.into.slice(1),...from].join(' › '))}</span></div></div>
+      <div class="foot"><button class="key" onclick="go('list')">Decline</button><button class="key primary" onclick="accept()">Accept</button></div>`;
+  }
+  el.innerHTML=h;
+}
+render('ask');
+</script></body></html>
