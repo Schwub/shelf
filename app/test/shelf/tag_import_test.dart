@@ -189,9 +189,6 @@ void main() {
       'Pressing',
       'First',
     ]);
-    expect(p.nearestAbove(their(p, 'Shellac'))?.existing?.id, 'own');
-    expect(p.nearestAbove(their(p, 'First')), isNull, reason: 'no Parlophone');
-    expect(p.nearestAbove(their(p, 'jazz')), isNull, reason: 'top-level');
     expect(p.suggestion(pressing), isNull);
   });
 
@@ -224,23 +221,23 @@ void main() {
       ),
     ];
 
-    test('the chain of a tag, and what is below a starting point', () {
+    test('the chain of a tag, and the levels from a starting point', () {
       final p = plan({'Black metal'}, theirs: nested);
-      final chain = p.chainOf(their(p, 'Black metal'));
+      final tag = their(p, 'Black metal');
+      final chain = p.chainOf(tag);
+      List<String> levels(int from) => [
+        for (final l in p.levels(chain[from], tag))
+          '${l.group.name}: ${l.onWay.name}',
+      ];
 
       expect(
         [for (final s in chain) s.group?.name ?? s.tag?.name],
         ['Genre', 'Metal', 'Subgenre', 'Black metal'],
       );
-      expect(
-        [for (final t in p.below(chain[0])) t.name],
-        ['Metal', 'Black metal', 'Doom', 'Jazz'],
-      );
-      expect(
-        [for (final t in p.below(chain[1])) t.name],
-        ['Black metal', 'Doom'],
-      );
-      expect(p.below(chain[3]), isEmpty);
+      expect(levels(0), ['Genre: Metal', 'Subgenre: Black metal']);
+      expect(levels(1), ['Genre: Metal', 'Subgenre: Black metal']);
+      expect(levels(2), ['Subgenre: Black metal']);
+      expect(levels(3), ['Subgenre: Black metal']);
     });
 
     test('nested to flat: her sub-group joins my group', () {
@@ -305,25 +302,24 @@ void main() {
       ]);
     });
 
-    test('the parts of where a tag lands, and what each stands for', () {
+    test('what is created, and where, is listed in order', () {
       final p = plan({'Black metal'}, theirs: nested);
-      String part(({String name, bool isNew, Start start}) x) =>
-          '${x.isNew ? '+' : ''}${x.name}'
-          '=${x.start.group?.name ?? x.start.tag?.name}';
+      List<String> creates(TagImport p, List<String> names) => [
+        for (final c in p.creates([for (final n in names) their(p, n)]))
+          '${c.where}: ${c.what}',
+      ];
 
-      expect(p.toPath(their(p, 'Black metal')).map(part), [
-        'Genre=Genre',
-        '+Metal=Metal',
-        '+Subgenre=Subgenre',
-        '+Black metal=Black metal',
+      expect(creates(p, ['Jazz', 'Doom', 'Black metal']), [
+        'In Genre: tag Metal',
+        'Under Metal: group Subgenre',
+        'In Metal › Subgenre: tag Doom',
+        'In Metal › Subgenre: tag Black metal',
+      ], reason: 'Genre and Jazz are mine');
+      final own = p.withTarget('a-sub', const AtTop());
+      expect(creates(own, ['Black metal']), [
+        'In my tags: group Subgenre',
+        'In Subgenre: tag Black metal',
       ]);
-      final q = p.withTarget('their-Black metal', const IntoGroup('format'));
-      expect(q.toPath(their(q, 'Black metal')).map(part), [
-        'Collection=Black metal',
-        'Own=Black metal',
-        'Format=Black metal',
-        '+Black metal=Black metal',
-      ], reason: 'my own parts on the way stand for the tag');
     });
 
     test('several tags are created in one go, sharing new parents', () async {

@@ -124,21 +124,6 @@ class TagImport {
     ];
   }
 
-  /// The friend's tags below [start] in their shown groups, at any depth
-  /// ([start] itself left out).
-  List<Tag> below(Start start) {
-    List<Tag> under(Tag t) => [
-      for (final g in theirs.groups)
-        if (g.parentTagId == t.id) ...inGroup(g),
-    ];
-    return start.group != null ? inGroup(start.group!) : under(start.tag!);
-  }
-
-  /// The tags of the friend's group [g], each followed by what is below it.
-  List<Tag> inGroup(TagGroup g) => [
-    for (final t in g.tags) ...[t, ...below((group: null, tag: t))],
-  ];
-
   /// The friend's tags on the album, in their order. Left out: tags in
   /// groups the friend hides, and in or under built-in groups the user
   /// hides.
@@ -238,57 +223,6 @@ class TagImport {
     );
   }
 
-  /// The path of [t]'s place in the user's tags, from the top: each part
-  /// with whether it is new, and the friend's group or tag to change to
-  /// send that part elsewhere (for a part of the user's own on the way,
-  /// the next one below it that stands for one of the friend's).
-  List<({String name, bool isNew, Start start})> toPath(Tag t) {
-    final parts = <({String name, bool isNew, Start? start})>[];
-    late void Function(TagPlace) tag;
-    void group(GroupPlace g) {
-      if (g.parent case final p?) tag(p);
-      parts.add((
-        name: g.name,
-        isNew: g.isNew,
-        start: g.from == null ? null : (group: g.from, tag: null),
-      ));
-    }
-
-    tag = (p) {
-      group(p.group);
-      parts.add((
-        name: p.name,
-        isNew: p.isNew,
-        start: p.from == null ? null : (group: null, tag: p.from),
-      ));
-    };
-    tag(tagPlace(t));
-    Start below = (group: null, tag: t);
-    return [
-      for (final part in parts.reversed)
-        (
-          name: part.name,
-          isNew: part.isNew,
-          start: below = part.start ?? below,
-        ),
-    ].reversed.toList();
-  }
-
-  /// The user's tag for the nearest tag above [t] in the friend's
-  /// structure that the user has: their Metal for the friend's Metal ›
-  /// Subgenre › Black metal. Null when [t] is top-level or none matches.
-  TagPlace? nearestAbove(Tag t) {
-    for (
-      var parent = parentOf(groupOf(t.id));
-      parent != null;
-      parent = parentOf(groupOf(parent.id))
-    ) {
-      final place = tagPlace(parent);
-      if (!place.isNew) return place;
-    }
-    return null;
-  }
-
   GroupPlace _existingGroup(TagGroup g, {TagGroup? from}) => GroupPlace._(
     existing: g,
     name: g.name,
@@ -330,6 +264,55 @@ class TagImport {
       (best, m) => best == null || shared(m) > shared(best) ? m : best,
     );
     return best != null && shared(best) > 0 ? best : null;
+  }
+
+  /// The friend's levels to step through when copying [t] from [start]
+  /// down: each of their groups on the way, with its tag on the way.
+  List<({TagGroup group, Tag onWay})> levels(Start start, Tag t) {
+    final chain = chainOf(t);
+    // A tag's own level is its group, one part before it.
+    final from = chain.indexOf(start) - (start.tag != null ? 1 : 0);
+    return [
+      for (var i = from; i + 1 < chain.length; i += 2)
+        (group: chain[i].group!, onWay: chain[i + 1].tag!),
+    ];
+  }
+
+  /// What putting the friend's [tags] in their places creates, in order:
+  /// where ("In Genre", "In Metal › Subgenre", "Under Metal", "In my
+  /// tags") and what ("tag Pop", "group Subgenre").
+  List<({String where, String what})> creates(List<Tag> tags) {
+    final seen = <String>{};
+    final out = <({String where, String what})>[];
+    late void Function(TagPlace) tag;
+    void group(GroupPlace g) {
+      if (g.parent case final p?) tag(p);
+      if (!g.isNew) return;
+      final key = [...?g.parent?.path, g.name].join('\u0000').toLowerCase();
+      if (!seen.add('g:$key')) return;
+      out.add((
+        where: switch (g.parent) {
+          final p? => 'Under ${p.name}',
+          null => 'In my tags',
+        },
+        what: 'group ${g.name}',
+      ));
+    }
+
+    tag = (t) {
+      group(t.group);
+      if (t.isNew && seen.add('t:${t.path.join('\u0000').toLowerCase()}')) {
+        out.add((
+          // With the tag above a sub-group: two groups can share a name.
+          where: 'In ${[?t.group.parent?.name, t.group.name].join(' › ')}',
+          what: 'tag ${t.name}',
+        ));
+      }
+    };
+    for (final t in tags) {
+      tag(tagPlace(t));
+    }
+    return out;
   }
 
   /// This plan with the user's shown groups as they are now ([shown]):
