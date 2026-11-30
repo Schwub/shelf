@@ -9,11 +9,10 @@ import 'package:shelf_app/main.dart';
 import 'package:shelf_app/settings/settings.dart';
 import 'package:shelf_app/share/link_resolver.dart';
 import 'package:shelf_app/share/shared_link_inbox.dart';
-import 'package:shelf_app/shelf/friend_suggestions.dart';
-import 'package:shelf_app/shelf/place_picker_page.dart';
+import 'package:shelf_app/shelf/copy_tag_page.dart';
+import 'package:shelf_app/shelf/friend_tags_page.dart';
 import 'package:shelf_app/shelf/entry_page.dart';
 import 'package:shelf_app/shelf/shelf.dart';
-import 'package:shelf_app/shelf/tag_section.dart';
 import 'package:shelf_app/widgets/filter_bar.dart';
 import 'package:shelf_app/widgets/hidden_mark.dart';
 import 'package:shelf_app/widgets/shelf_key.dart';
@@ -249,6 +248,8 @@ void main() {
 
     await tester.tap(find.text('Add to my shelf'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Not now')); // Import Anna's tags?
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Add to shelf'));
     await tester.pumpAndSettle();
 
@@ -391,14 +392,6 @@ void main() {
       );
     });
 
-    Future<void> addFromAnna(WidgetTester tester, String title) async {
-      await openAnna(tester);
-      await tester.tap(find.text(title));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add to my shelf'));
-      await tester.pumpAndSettle();
-    }
-
     Future<void> tapText(WidgetTester tester, String text) async {
       await tester.ensureVisible(find.text(text).last);
       await tester.pumpAndSettle();
@@ -406,22 +399,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    /// One of Anna's tags offered as a faint key, by what it reads.
-    Finder ghost(String label) =>
-        find.byWidgetPredicate((w) => w is GhostChip && w.label == label);
-
-    Future<void> tapGhost(WidgetTester tester, String label) async {
-      await tester.ensureVisible(ghost(label));
+    /// Taps the key that reads [label] to a screen reader ("Import Own").
+    Future<void> tapKey(WidgetTester tester, String label) async {
+      final key = find.byWidgetPredicate(
+        (w) => w is ShelfKey && w.semanticLabel == label,
+      );
+      await tester.ensureVisible(key);
       await tester.pumpAndSettle();
-      await tester.tap(ghost(label));
+      await tester.tap(key);
       await tester.pumpAndSettle();
     }
 
-    Future<void> pressGhost(WidgetTester tester, String label) async {
-      await tester.ensureVisible(ghost(label));
+    /// Adds [title] from Anna and answers "Import Anna's tags?".
+    Future<void> addFromAnna(
+      WidgetTester tester,
+      String title, {
+      bool choose = true,
+    }) async {
+      await openAnna(tester);
+      await tester.tap(find.text(title));
       await tester.pumpAndSettle();
-      await tester.longPress(ghost(label));
+      await tester.tap(find.text('Add to my shelf'));
       await tester.pumpAndSettle();
+      await tapText(tester, choose ? 'Choose tags' : 'Not now');
     }
 
     List<String> tagsIn(String groupId) => [
@@ -468,35 +468,38 @@ void main() {
       );
     }
 
-    testWidgets('her tags are offered inside my own tags; none is set', (
+    testWidgets('asks whether to import her tags; Not now sets none', (
       tester,
     ) async {
-      await addFromAnna(tester, 'OK Computer');
+      await openAnna(tester);
+      await tester.tap(find.text('OK Computer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add to my shelf'));
+      await tester.pumpAndSettle();
 
-      expect(find.text("Anna's tags"), findsOneWidget);
+      expect(find.text("Import Anna's tags?"), findsOneWidget);
+      expect(find.text('4 tags on this album.'), findsOneWidget);
+      await tapText(tester, 'Not now');
+
       expect(find.text("Added from Anna's shelf"), findsOneWidget);
-      expect(ghost('Shoegaze'), findsOneWidget, reason: 'in my Genre');
-      expect(find.text('New from Anna'), findsOneWidget);
-      expect(ghost('Label › Parlophone'), findsOneWidget);
-      expect(ghost('Own'), findsNothing, reason: 'my key has a dot instead');
-      expect(tester.widget<TagSection>(find.byType(TagSection)).suggested, {
-        'own',
-        'listened',
-      });
+      expect(find.text('4 on this album · none added yet'), findsOneWidget);
       expect(shelf.trackLookups, ['mb-ok'], reason: 'no list of theirs');
       await tapText(tester, 'Add to shelf');
-
       expect(shelf.addedTags, isEmpty);
     });
 
-    testWidgets('a tap takes a tag I have, with its parent', (tester) async {
+    testWidgets('the ones I have are imported in one tap', (tester) async {
       await addFromAnna(tester, 'Kid A');
 
-      await tapGhost(tester, 'Own › Format › Vinyl');
+      expect(find.byType(FriendTagsPage), findsOneWidget);
+      expect(find.text("Anna's tags"), findsNWidgets(4), reason: 'each path');
+      await tapText(tester, 'Import the 3 I have');
+      expect(find.text('On the album'), findsNWidgets(3));
+      await tapText(tester, 'Done');
 
-      expect(ghost('Own › Format › Vinyl'), findsNothing);
+      expect(find.text('3 on this album · 3 added'), findsOneWidget);
       await tapText(tester, 'Add to shelf');
-      expect(shelf.addedTags, unorderedEquals(['own', 'vinyl']));
+      expect(shelf.addedTags, unorderedEquals(['own', 'vinyl', 'listened']));
       expect(shelf.addedFrom, (userId: 'anna', name: 'Anna'));
       expect(
         [for (final t in shelf.entries.first.tracks) t.title],
@@ -506,120 +509,156 @@ void main() {
       expect(shelf.trackLookups, isEmpty);
     });
 
-    testWidgets('the ones I have are one tap away', (tester) async {
+    testWidgets('Import sets my tag with its parent; Undo takes it off', (
+      tester,
+    ) async {
       await addFromAnna(tester, 'Kid A');
 
-      await tapText(tester, 'Add the 3 I have');
-
-      expect(find.text("Anna's tags"), findsNothing, reason: 'all taken');
+      await tapKey(tester, 'Import Vinyl');
+      expect(find.text('On the album'), findsNWidgets(2), reason: 'Own too');
+      await tapKey(tester, 'Import Listened');
+      await tapKey(tester, 'Undo Listened');
+      await tester.binding.handlePopRoute(); // Back, like Done.
+      await tester.pumpAndSettle();
       await tapText(tester, 'Add to shelf');
-      expect(shelf.addedTags, unorderedEquals(['own', 'vinyl', 'listened']));
+
+      expect(shelf.addedTags, unorderedEquals(['own', 'vinyl']));
     });
 
-    testWidgets('a tag I lack is created in my group of that name', (
+    testWidgets('Create: a place, one level, a summary, then Accept', (
       tester,
     ) async {
       await addFromAnna(tester, 'OK Computer');
 
-      await tapGhost(tester, 'Shoegaze');
+      await tapKey(tester, 'Create Shoegaze');
+      expect(find.byType(CopyTagPage), findsOneWidget);
+      expect(find.text('COPY FROM'), findsOneWidget);
+      expect(find.text('INTO'), findsOneWidget);
+      await tapText(tester, 'Put Shoegaze here'); // Opens in my Genre.
+      expect(find.text('Only Shoegaze'), findsOneWidget);
+      await tapText(tester, 'Summary');
+      expect(find.text('This will be created'), findsOneWidget);
+      expect(find.text('In Genre'), findsOneWidget);
+      expect(find.text('tag Shoegaze'), findsOneWidget);
+      expect(shelf.groups.firstWhere((g) => g.id == 'genre').tags.length, 7);
+      await tapText(tester, 'Accept');
 
       expect(tagsIn('genre'), contains('Shoegaze'));
+      expect(find.text('On the album'), findsOneWidget);
+      expect(shelf.copyTargetsSaved, {'a-shoegaze': const IntoGroup('genre')});
+      await tapText(tester, 'Done');
       await tapText(tester, 'Add to shelf');
       expect(shelf.addedTags, ['shoegaze']);
     });
 
-    testWidgets('a tag with no place of mine brings her structure', (
-      tester,
-    ) async {
-      annaNests(const {'a-first'});
+    testWidgets('Decline creates nothing', (tester) async {
       await addFromAnna(tester, 'OK Computer');
+      await tapKey(tester, 'Create Shoegaze');
+      await tapText(tester, 'Put Shoegaze here');
+      await tapText(tester, 'Summary');
 
-      await tapGhost(tester, 'Label › Parlophone › Pressing › First');
-      await tapText(tester, 'Add to shelf');
+      await tapText(tester, 'Decline');
 
-      expect(shelf.addedTags, unorderedEquals(['parlophone', 'first']));
-      expect(
-        shelf.groups.firstWhere((g) => g.name == 'Label').pickFromList,
-        true,
-      );
-      expect(
-        shelf.groups.firstWhere((g) => g.name == 'Pressing').parentTagId,
-        'parlophone',
-      );
+      expect(find.byType(FriendTagsPage), findsOneWidget);
+      expect(tagsIn('genre'), isNot(contains('Shoegaze')));
+      expect(shelf.copyTargetsSaved, isEmpty);
     });
 
-    group('a long press sends it elsewhere', () {
+    group('a nested tag', () {
       /// Anna's Genre › Jazz › Subgenre › Free jazz; I have Genre › Jazz
       /// and no Subgenre.
-      Future<void> freeJazz(WidgetTester tester) async {
+      Future<void> createFreeJazz(WidgetTester tester) async {
         annaNests(const {'a-free'});
         await addFromAnna(tester, 'OK Computer');
-        await pressGhost(tester, 'Jazz › Subgenre › Free jazz');
+        await tapKey(tester, 'Create Free jazz');
       }
 
-      testWidgets('flat into my group; remembered once taken', (tester) async {
-        await freeJazz(tester);
+      testWidgets('alone into one of my groups, with all of its level', (
+        tester,
+      ) async {
+        await createFreeJazz(tester);
 
-        expect(find.text('FROM'), findsOneWidget);
-        await tapText(tester, 'no sub-group');
-        await tapText(tester, 'Done');
+        expect(
+          find.text('Open one of my groups to put Free jazz in it.'),
+          findsOneWidget,
+        );
+        await tapText(tester, 'Genre');
+        await tapText(tester, 'Put Free jazz here');
+        await tapText(tester, 'All 2 tags');
+        expect(find.text('New: Bebop.'), findsOneWidget);
+        await tapText(tester, 'Summary');
+        expect(find.text('tag Bebop\ntag Free jazz'), findsOneWidget);
+        await tapText(tester, 'Accept');
 
-        expect(ghost('Free jazz'), findsOneWidget);
-        expect(shelf.copyTargetsSaved, isEmpty, reason: 'not taken yet');
-        await tapGhost(tester, 'Free jazz');
-        expect(tagsIn('genre'), contains('Free jazz'));
+        expect(tagsIn('genre'), containsAll(['Free jazz', 'Bebop']));
         expect(shelf.groups.any((g) => g.name == 'Subgenre'), isFalse);
         expect(shelf.copyTargetsSaved, {'a-sub': const IntoGroup('genre')});
+        await tapText(tester, 'Done');
+        await tapText(tester, 'Add to shelf');
+        expect(shelf.addedTags, ['free jazz'], reason: 'Bebop only created');
+      });
+
+      testWidgets('from her group, as a group of my own', (tester) async {
+        await createFreeJazz(tester);
+
+        await tapText(tester, 'Subgenre'); // In her path: start there.
+        await tapText(tester, 'Put Subgenre here');
+        await tapText(tester, 'Summary');
+        expect(find.text('In my tags'), findsOneWidget);
+        expect(find.text('group Subgenre'), findsOneWidget);
+        await tapText(tester, 'Accept');
+
+        final made = shelf.groups.firstWhere((g) => g.name == 'Subgenre');
+        expect(made.parentTagId, isNull);
+        expect(shelf.copyTargetsSaved, {'a-sub': IntoGroup(made.id)});
+        await tapText(tester, 'Done');
         await tapText(tester, 'Add to shelf');
         expect(shelf.addedTags, ['free jazz']);
       });
 
-      testWidgets('the rest of her group can come along, after a check', (
-        tester,
-      ) async {
-        await freeJazz(tester);
-        await tapText(tester, 'no sub-group');
-        await tapText(tester, '+ 1 more tag from Subgenre');
-        await tapText(tester, 'Done');
+      testWidgets('from her group, under one of my tags', (tester) async {
+        await createFreeJazz(tester);
 
-        await tapGhost(tester, 'Free jazz');
-        expect(find.text('Check'), findsOneWidget);
-        expect(find.text('+ 1 MORE TAG, COPIED ONLY'), findsOneWidget);
-        await tapText(tester, 'Copy 2 tags');
-
-        expect(tagsIn('genre'), containsAll(['Free jazz', 'Bebop']));
-        await tapText(tester, 'Add to shelf');
-        expect(shelf.addedTags, ['free jazz'], reason: 'Bebop only copied');
-      });
-
-      testWidgets('under another of my tags, from the browser', (tester) async {
-        await freeJazz(tester);
-
-        await tapText(tester, 'Another place…');
-        expect(find.byType(PlacePickerPage), findsOneWidget);
+        await tapText(tester, 'Subgenre');
         await tapText(tester, 'Genre');
         await tapText(tester, 'Ambient');
-        await tapText(tester, 'Subgenre under Ambient');
-        await tapText(tester, 'Done');
-        await tapGhost(tester, 'Ambient › Subgenre › Free jazz');
+        await tapText(tester, 'Put Subgenre here');
+        await tapText(tester, 'Summary');
+        expect(find.text('Under Ambient'), findsOneWidget);
+        await tapText(tester, 'Accept');
 
         expect(
           shelf.groups.firstWhere((g) => g.name == 'Subgenre').parentTagId,
           'ambient',
         );
         expect(shelf.copyTargetsSaved, {'a-sub': const UnderTag('ambient')});
+        await tapText(tester, 'Done');
         await tapText(tester, 'Add to shelf');
         expect(shelf.addedTags, unorderedEquals(['ambient', 'free jazz']));
       });
 
-      testWidgets('the sheet and the browser are accessible', (tester) async {
-        final semantics = tester.ensureSemantics();
-        await freeJazz(tester);
-        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      testWidgets('a remembered place is where it opens', (tester) async {
+        shelf.copyTargetsSaved['a-sub'] = const IntoGroup('genre');
+        await createFreeJazz(tester);
 
-        await tapText(tester, 'Another place…');
+        expect(find.text('Put Free jazz here'), findsOneWidget);
+        expect(
+          find.text('Open one of my groups to put Free jazz in it.'),
+          findsNothing,
+        );
+      });
+
+      testWidgets('the steps meet the accessibility guidelines', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await createFreeJazz(tester);
+        for (final next in ['Genre', 'Put Free jazz here', 'Summary']) {
+          await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester, meetsGuideline(textContrastGuideline));
+          await tapText(tester, next);
+        }
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
@@ -627,69 +666,48 @@ void main() {
       });
     });
 
-    testWidgets('a remembered place is used, and can go back to hers', (
+    testWidgets("a failed create says so and can be tried again", (
       tester,
     ) async {
-      shelf.copyTargetsSaved['a-free'] = const OntoTag('ambient');
-      annaNests(const {'a-free'});
-      await addFromAnna(tester, 'OK Computer');
-
-      expect(ghost('Ambient'), findsOneWidget);
-      await pressGhost(tester, 'Ambient');
-      await tapText(tester, "like Anna's");
-      await tapText(tester, 'Done');
-      await tapGhost(tester, 'Jazz › Subgenre › Free jazz');
-
-      expect(shelf.copyTargetsSaved, isEmpty);
-      expect(
-        shelf.groups.firstWhere((g) => g.name == 'Subgenre').parentTagId,
-        'jazz',
-      );
-    });
-
-    testWidgets('a tag sent onto one of my keys can still be sent back', (
-      tester,
-    ) async {
-      shelf.copyTargetsSaved['a-shoegaze'] = const OntoTag('want');
-      await addFromAnna(tester, 'OK Computer');
-
-      expect(ghost('Want'), findsOneWidget, reason: 'faint, not just a dot');
-      await tapGhost(tester, 'Want');
-      await tapText(tester, 'Add to shelf');
-      expect(shelf.addedTags, ['want']);
-    });
-
-    testWidgets("a failed copy says so and can be tried again", (tester) async {
       shelf.failEdit = true;
       await addFromAnna(tester, 'OK Computer');
+      Future<void> createLabel() async {
+        await tapKey(tester, 'Create Parlophone');
+        await tapText(tester, 'Label'); // Her group: start there.
+        await tapText(tester, 'Put Label here');
+        await tapText(tester, 'Summary');
+        await tapText(tester, 'Accept');
+      }
 
-      await tapGhost(tester, 'Label › Parlophone');
+      await createLabel();
       expect(
         find.text(
-          "Couldn't copy the tag. Check your connection and try again.",
+          "Couldn't create the tags. Check your connection and try again.",
         ),
         findsOneWidget,
       );
-      await tapGhost(tester, 'Label › Parlophone');
+      await createLabel();
 
-      expect(shelf.groups.any((g) => g.name == 'Label'), isTrue);
+      expect(shelf.groups.where((g) => g.name == 'Label'), hasLength(1));
+      await tapText(tester, 'Done');
       await tapText(tester, 'Add to shelf');
       expect(shelf.addedTags, ['parlophone']);
     });
 
-    testWidgets('copies stay when the add is cancelled', (tester) async {
+    testWidgets('created tags stay when the add is cancelled', (tester) async {
       await addFromAnna(tester, 'OK Computer');
-      await tapGhost(tester, 'Shoegaze');
+      await tapKey(tester, 'Create Shoegaze');
+      await tapText(tester, 'Put Shoegaze here');
+      await tapText(tester, 'Summary');
+      await tapText(tester, 'Accept');
+      await tapText(tester, 'Done');
       await tapText(tester, 'Cancel');
       await tapText(tester, 'Discard');
 
       expect(shelf.entries.any((e) => e.album.musicbrainzId == 'mb-ok'), false);
       await tapText(tester, 'Add to my shelf');
-      expect(
-        tester.widget<GhostChip>(ghost('Shoegaze')).isNew,
-        isFalse,
-        reason: 'mine now',
-      );
+      await tapText(tester, 'Choose tags');
+      expect(find.text('Import the 3 I have'), findsOneWidget);
     });
 
     testWidgets("adding says so when your shelf doesn't load", (tester) async {
@@ -705,12 +723,15 @@ void main() {
       expect(find.text('Add to shelf'), findsNothing);
     });
 
-    testWidgets("her tags on the entry meet the accessibility guidelines", (
-      tester,
-    ) async {
+    testWidgets("her tags meet the accessibility guidelines", (tester) async {
       final semantics = tester.ensureSemantics();
       await addFromAnna(tester, 'OK Computer');
 
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await tapKey(tester, 'Import Own');
+      await tapText(tester, 'Done');
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       await expectLater(tester, meetsGuideline(textContrastGuideline));

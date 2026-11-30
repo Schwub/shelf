@@ -184,13 +184,19 @@ new ones are ordinary, editable tags.
 
 ```mermaid
 flowchart TD
-  friend([Friend's shelf: album]) -- Add to my shelf --> entry[Album entry: add, no tags set; Anna's tags as dots and faint keys in my own sections]
-  entry -- tap a faint key --> entry
-  entry -- long press --> sheet[That tag or its new group: like hers, one of my tags or groups, another place; bring the rest]
-  sheet -- Another place --> pick[My tags, one level per screen, search] --> sheet
-  sheet -- Done: the faint key moves --> entry
-  entry -- tap, with more coming along --> check[Check: every tag as From and To] --> entry
-  entry -- error --> err[Couldn't copy the tag. Try again.] --> entry
+  friend([Friend's shelf: album]) -- Add to my shelf --> ask{Import Anna's tags?}
+  ask -- Not now --> entry[Album entry: add, no tags set; row Anna's tags, Choose]
+  ask -- Choose tags --> list[Anna's tags: each with its full path]
+  entry -- Choose --> list
+  list -- Import: I have it --> list
+  list -- Create in my tags --> copy[Copy from her path, into my path]
+  copy -- Put it here --> level[Each level: only its tag, or all tags]
+  level --> sum[Summary: what is created and where]
+  sum -- Accept: created, on the album, place remembered --> list
+  sum -- Decline --> list
+  list -- Undo --> list
+  list -- error --> err[Couldn't create the tags. Try again.] --> list
+  list -- Done --> entry
   entry -- Add to shelf --> done([My shelf + snackbar: Added to your shelf])
 ```
 
