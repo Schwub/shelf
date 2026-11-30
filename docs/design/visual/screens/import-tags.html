@@ -39,6 +39,8 @@ body{margin:0;padding:24px 16px;background:#cfc9c0;font-family:"IBM Plex Sans",s
 .box.on{background:var(--signal);border-color:var(--signal)}
 .box.lock{background:var(--off);border-color:var(--off)}
 .links{display:flex;gap:18px;margin-top:10px;font-size:13px;color:var(--muted)}.links u{cursor:pointer}
+.radio{width:20px;height:20px;border:2px solid var(--off);border-radius:10px;flex:none}.radio.on{border-color:var(--signal);background:radial-gradient(var(--signal) 45%,transparent 50%)}
+.lv .n .c{display:block;font-weight:400;margin-top:2px}
 .prog{display:flex;gap:6px;margin:6px 0 4px}.prog i{flex:1;height:3px;border-radius:2px;background:var(--line)}.prog i.on{background:var(--signal)}
 .sum h3{font:600 15px "IBM Plex Sans";margin:18px 0 6px}
 .sum .r{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -69,7 +71,7 @@ const LEVELS={ // her tags per level, for the step-through
  'Subgenre':[['Black metal','lock','on this album'],['Death metal',''],['Doom',''],['Thrash','']],
  'Heard it on':[['A friend','lock','on this album'],['Radio',''],['Record store','']],
 };
-let S={done:{},tag:null,start:0,into:['My tags'],ticks:{},step:0};
+let S={done:{},tag:null,start:0,into:['My tags'],all:{},step:0};
 const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
 function path(parts,opt={}){
@@ -83,19 +85,17 @@ function path(parts,opt={}){
 }
 function head(title,back){return `<div class="top">${back?`<button class="key sq" onclick="go('${back}')">‹</button>`:''}<h1>${esc(title)}</h1></div>`}
 function go(v){
-  if(v=='ask'){S={done:{},tag:null,start:0,into:['My tags'],ticks:{},step:0}}
+  if(v=='ask'){S={done:{},tag:null,start:0,into:['My tags'],all:{},step:0}}
   render(v)
 }
 function pick(i){S.start=i;render('one')}
-function open1(id){S.tag=TAGS.find(t=>t.id==id);S.start=S.tag.path.length-1;S.into=['My tags'];S.ticks={};S.step=0;render('one')}
+function open1(id){S.tag=TAGS.find(t=>t.id==id);S.start=S.tag.path.length-1;S.into=['My tags'];S.all={};S.step=0;render('one')}
 function imp(id){S.done[id]='On the album';render('list')}
 function into(n){S.into.push(n);render('where')}
 function upTo(i){S.into=S.into.slice(0,i+1);render('where')}
 function levels(){ // her groups from the start down that have a list to tick
   const p=S.tag.path.slice(Math.max(0,S.start-(S.start%2)));return p.filter(n=>LEVELS[n]);
 }
-function tick(g,n){const k=g+'/'+n;S.ticks[k]=!S.ticks[k];render('step')}
-function all(g,on){LEVELS[g].forEach(([n,st,c])=>{if(st!='lock'&&c!='have')S.ticks[g+'/'+n]=on});render('step')}
 function next(){const L=levels();if(S.step<L.length-1){S.step++;render('step')}else render('sum')}
 function accept(){S.done[S.tag.id]='On the album';render('list')}
 function render(v){
@@ -105,7 +105,8 @@ function render(v){
     <div class="scrim"><div class="dlg"><h2>Import Testa's tags?</h2><p>She has ${TAGS.length} tags on this album.</p><div class="a"><button class="key" onclick="go('ask')">Not now</button><button class="key primary" onclick="go('list')">Choose tags</button></div></div></div>`;
   }
   if(v=='list'){
-    h=head("Testa's tags",'ask')+'<div class="body">'+TAGS.map(t=>`<div class="item">${path(t.path)}<div class="acts">${
+    const mineLeft=TAGS.filter(t=>t.have&&!S.done[t.id]);
+    h=head("Testa's tags",'ask')+'<div class="body">'+(mineLeft.length?`<button class="key block" style="margin:6px 0 4px" onclick="TAGS.forEach(t=>{if(t.have)S.done[t.id]='On the album'});render('list')">Import the ${mineLeft.length} I have</button>`:'')+TAGS.map(t=>`<div class="item">${path(t.path)}<div class="acts">${
       S.done[t.id]?`<span class="ok">✓ ${S.done[t.id]}</span>`:
       t.have?`<button class="key primary" onclick="imp('${t.id}')">Import</button>`:
       `<button class="key primary" onclick="open1('${t.id}')">Create in my tags</button>`}</div></div>`).join('')
@@ -127,18 +128,22 @@ function render(v){
       +`</div><div class="foot"><button class="key" onclick="go('one')">Back</button><button class="key primary" ${S.into.length<2?'disabled':''} onclick="S.step=0;render(levels().length?'step':'sum')">Put ${esc(what)} here</button></div>`;
   }
   if(v=='step'){
-    const t=S.tag,L=levels(),g=L[S.step];
+    const t=S.tag,L=levels(),g=L[S.step],mine=LEVELS[g].find(x=>x[1]=='lock')[0];
+    const others=LEVELS[g].filter(x=>x[1]!='lock'),fresh=others.filter(x=>x[2]!='have');
+    const allOn=!!S.all[g];
+    const opt=(on,title,sub,val)=>`<div class="lv" onclick="S.all['${g}']=${val};render('step')"><span class="radio ${on?'on':''}"></span><span class="n">${title}<div class="c">${sub}</div></span></div>`;
     h=head(t.path.at(-1),'where')+`<div class="body"><div class="prog">${L.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('')}</div>
-      <div class="cap">Her ${esc(g)} · which tags of this level?</div>`
-      +LEVELS[g].map(([n,st,c])=>{const on=st=='lock'||S.ticks[g+'/'+n];const have=c=='have';
-        return `<div class="lv" ${st=='lock'||have?'':`onclick="tick('${g}','${n}')"`}><span class="box ${st=='lock'?'lock':on?'on':''}">${on?'✓':''}</span><span class="n">${esc(n)}</span><span class="c">${have?'already mine':c||''}</span></div>`}).join('')
-      +`<div class="links"><u onclick="all('${g}',true)">Select all</u><u onclick="all('${g}',false)">None</u></div></div>
+      <div class="cap">Her ${esc(g)}</div>`
+      +opt(!allOn,`Only ${esc(mine)}`,'the tag on the way',false)
+      +opt(allOn,`All ${others.length+1} tags of her ${esc(g)}`,`${esc(mine)} and ${others.map(x=>esc(x[0])).join(', ')}`,true)
+      +(allOn?`<p class="hint" style="margin-top:12px">${fresh.length} new: ${fresh.map(x=>esc(x[0])).join(', ')}.${others.length>fresh.length?` Already mine: ${others.filter(x=>x[2]=='have').map(x=>esc(x[0])).join(', ')}.`:''}</p>`:'')
+      +`</div>
       <div class="foot"><button class="key" onclick="${S.step?`S.step--;render('step')`:`go('where')`}">Back</button><button class="key primary" onclick="next()">${S.step<L.length-1?'Next':'Summary'}</button></div>`;
   }
   if(v=='sum'){
     const t=S.tag,place=S.into.slice(1).join(' › '),from=t.path.slice(S.start);
     const rows=[];let where=S.into.at(-1);
-    const withTicked=(g,n)=>[n,...(LEVELS[g]||[]).filter(([m,st])=>st!='lock'&&S.ticks[g+'/'+m]).map(x=>x[0])];
+    const withTicked=(g,n)=>[n,...(S.all[g]?(LEVELS[g]||[]).filter(([m,st,c])=>st!='lock'&&c!='have').map(x=>x[0]):[])];
     const tags=(g,n)=>withTicked(g,n).map(m=>`tag <b>${esc(m)}</b>`).join('<br>');
     // Her path alternates group, tag, group, tag. A start on a tag puts it
     // (and its ticked siblings) into the place; a start on a group makes
