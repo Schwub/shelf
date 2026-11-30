@@ -637,6 +637,25 @@ void main() {
         expect(shelf.addedTags, unorderedEquals(['ambient', 'free jazz']));
       });
 
+      testWidgets('a new place higher up replaces the one below it', (
+        tester,
+      ) async {
+        shelf.copyTargetsSaved['a-free'] = const IntoGroup('genre');
+        await createFreeJazz(tester);
+
+        await tapText(tester, 'Subgenre');
+        await tapText(tester, 'My tags');
+        await tapText(tester, 'Put Subgenre here');
+        await tapText(tester, 'Summary');
+        await tapText(tester, 'Accept');
+
+        expect(shelf.copyTargetsSaved.keys, ['a-sub'], reason: 'a-free gone');
+        expect(
+          shelf.groups.firstWhere((g) => g.name == 'Subgenre').tags.single.name,
+          'Free jazz',
+        );
+      });
+
       testWidgets('a remembered place is where it opens', (tester) async {
         shelf.copyTargetsSaved['a-sub'] = const IntoGroup('genre');
         await createFreeJazz(tester);

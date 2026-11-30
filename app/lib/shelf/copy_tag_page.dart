@@ -298,6 +298,7 @@ class _CopyTagPageState extends State<CopyTagPage> {
               (s.group?.name ?? s.tag?.name)!,
               on: i >= _start,
               dim: i < _start,
+              picked: i == _start,
               onTap: () => setState(() {
                 _start = i;
                 _all.clear();
@@ -314,6 +315,7 @@ class _CopyTagPageState extends State<CopyTagPage> {
             PathPart(
               (n.group?.name ?? n.tag?.name)!,
               on: true,
+              picked: i == _at.length - 1,
               onTap: () => setState(() => _at = _at.sublist(0, i + 1)),
             ),
         ],
@@ -322,6 +324,9 @@ class _CopyTagPageState extends State<CopyTagPage> {
         HelpLine(
           here == null
               ? 'Open one of my groups to put $_name in it.'
+              : below.isEmpty
+              ? '${here.tag!.name} has no group below it. Pick another '
+                    'place in the path above.'
               : 'Open a group under ${here.tag!.name} to put $_name in it.',
         ),
       ...below,
@@ -417,7 +422,23 @@ class _CopyTagPageState extends State<CopyTagPage> {
         ],
       ),
     );
-    final existing = [for (final n in _at) (n.group?.name ?? n.tag?.name)!];
+    // The parts of where the album's tag lands, from the top, and
+    // whether each is new: what comes before the first new one is the
+    // user's already.
+    List<({String name, bool isNew})> parts(TagPlace p) => [
+      ...?switch (p.group.parent) {
+        final parent? => parts(parent),
+        null => null,
+      },
+      (name: p.group.name, isNew: p.group.isNew),
+      (name: p.name, isNew: p.isNew),
+    ];
+    final existing = [
+      for (final part in parts(
+        planned.tagPlace(widget.tag),
+      ).takeWhile((p) => !p.isNew))
+        part.name,
+    ];
     return [
       Text('This will be created', style: text.titleMedium),
       if (places.isEmpty)

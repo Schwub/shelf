@@ -3,12 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/shelf_colors.dart';
 
 /// One part of a path: a group or tag name. [on] parts are filled in, [dim]
-/// ones stand back; with [onTap] the part can be picked.
+/// ones stand back; with [onTap] the part can be picked, and [picked] is
+/// the one that is.
 class PathPart {
-  const PathPart(this.name, {this.on = false, this.dim = false, this.onTap});
+  const PathPart(
+    this.name, {
+    this.on = false,
+    this.dim = false,
+    this.picked = false,
+    this.onTap,
+  });
 
   final String name;
-  final bool on, dim;
+  final bool on, dim, picked;
   final VoidCallback? onTap;
 }
 
@@ -67,7 +74,7 @@ class PathRow extends StatelessWidget {
       );
       return Semantics(
         button: p.onTap != null,
-        selected: p.onTap != null ? p.on : null,
+        selected: p.onTap != null ? p.picked : null,
         label: p.name,
         onTap: p.onTap,
         excludeSemantics: true,

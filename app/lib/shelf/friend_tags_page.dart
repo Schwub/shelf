@@ -108,6 +108,9 @@ class _FriendTagsPageState extends State<FriendTagsPage> {
       ),
     );
     if (decision == null || !mounted) return;
+    // Places chosen before, below the new start on the way to this tag:
+    // the new one replaces them, so they are forgotten.
+    final replaced = _plan.mappedBelow(decision.start, t);
     setState(() {
       _busy = true;
       _failed = false;
@@ -133,11 +136,18 @@ class _FriendTagsPageState extends State<FriendTagsPage> {
       };
       if (target != null) {
         try {
-          await widget.shelf.rememberCopy(
-            (start.group?.id ?? start.tag?.id)!,
-            target,
-            group: start.group != null,
-          );
+          await [
+            widget.shelf.rememberCopy(
+              (start.group?.id ?? start.tag?.id)!,
+              target,
+              group: start.group != null,
+            ),
+            for (final s in replaced)
+              widget.shelf.forgetCopy(
+                (s.group?.id ?? s.tag?.id)!,
+                group: s.group != null,
+              ),
+          ].wait;
         } catch (e, stack) {
           // Still used for this album; only remembering it failed.
           reportError(e, stack);

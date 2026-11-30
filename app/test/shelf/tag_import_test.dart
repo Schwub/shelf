@@ -312,8 +312,8 @@ void main() {
       expect(creates(p, ['Jazz', 'Doom', 'Black metal']), [
         'In Genre: tag Metal',
         'Under Metal: group Subgenre',
-        'In Subgenre: tag Doom',
-        'In Subgenre: tag Black metal',
+        'In Metal › Subgenre: tag Doom',
+        'In Metal › Subgenre: tag Black metal',
       ], reason: 'Genre and Jazz are mine');
       final own = p.withTarget('a-sub', const AtTop());
       expect(creates(own, ['Black metal']), [

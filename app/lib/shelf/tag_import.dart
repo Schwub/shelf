@@ -279,8 +279,8 @@ class TagImport {
   }
 
   /// What putting the friend's [tags] in their places creates, in order:
-  /// where ("In Genre", "Under Metal", "In my tags") and what ("tag Pop",
-  /// "group Subgenre").
+  /// where ("In Genre", "In Metal › Subgenre", "Under Metal", "In my
+  /// tags") and what ("tag Pop", "group Subgenre").
   List<({String where, String what})> creates(List<Tag> tags) {
     final seen = <String>{};
     final out = <({String where, String what})>[];
@@ -302,7 +302,11 @@ class TagImport {
     tag = (t) {
       group(t.group);
       if (t.isNew && seen.add('t:${t.path.join('\u0000').toLowerCase()}')) {
-        out.add((where: 'In ${t.group.name}', what: 'tag ${t.name}'));
+        out.add((
+          // With the tag above a sub-group: two groups can share a name.
+          where: 'In ${[?t.group.parent?.name, t.group.name].join(' › ')}',
+          what: 'tag ${t.name}',
+        ));
       }
     };
     for (final t in tags) {
